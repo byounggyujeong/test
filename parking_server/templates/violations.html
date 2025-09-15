@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>주차 위반 관리 대시보드</title>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f4f4f4;
+            color: #333;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        }
+        
+        .header h1 {
+            margin: 0 0 10px 0;
+            font-size: 2em;
+        }
+        
+        .header .subtitle {
+            font-size: 1em;
+            opacity: 0.9;
+        }
+        
+        .nav-links {
+            text-align: center;
+            margin-top: 20px;
+        }
+        
+        .nav-links a {
+            margin: 0 15px;
+            text-decoration: none;
+            color: white;
+            font-weight: bold;
+            padding: 8px 15px;
+            border: 2px solid white;
+            border-radius: 20px;
+            transition: all 0.3s ease;
+            display: inline-block;
+        }
+        
+        .nav-links a:hover, .nav-links a.active {
+            background: white;
+            color: #2a5298;
+            box-shadow: 0 2px 10px rgba(255, 255, 255, 0.3);
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        
+        .filter-controls select,
+        .filter-controls input {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 0.95em;
+        }
+        
+        .filter-controls button {
+            padding: 8px 20px;
+            background: #2a5298;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 0.95em;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        
+        .filter-controls button:hover {
+            background: #1e3c72;
+        }
+        
+        .violations-grid {
+            display: grid;
+            gap: 20px;
+        }
+        
+        .violation-card {
+            background: #fff;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+        
+        .violation-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        
+        .violation-header {
+            padding: 15px 20px;
+            background-color: #fafafa;
+            border-bottom: 1px solid #e0e0e0;
+            position: relative;
+        }
+        
+        .violation-header.critical {
+            background-color: #ffebee;
+            border-left: 5px solid #f44336;
+        }
+        
+        .violation-header.warning {
+            background-color: #fff3cd;
+            border-left: 5px solid #ffc107;
+        }
+        
+        .violation-header.general {
+            background-color: #f3e5f5;
+            border-left: 5px solid #9c27b0;
+        }
+        
+        .violation-header.resolved {
+            background-color: #e8f5e9;
+            border-left: 5px solid #4caf50;
+        }
+        
+        .violation-badge {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            padding: 4px 12px;
+            background: #2a5298;
+            color: white;
+            border-radius: 15px;
+            font-size: 0.8em;
+            font-weight: bold;
+        }
+        
+        .violation-badge.critical {
+            background: #f44336;
+        }
+        
+        .violation-badge.warning {
+            background: #ff9800;
+        }
+        
+        .violation-badge.general {
+            background: #9c27b0;
+        }
+        
+        .violation-badge.resolved {
+            background: #4caf50;
+        }
+        
+        .violation-title {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        
+        .violation-subtitle {
+            color: #666;
+            font-size: 0.9em;
+        }
+        
+        .violation-body {
+            padding: 20px;
+        }
+        
+        .violation-details {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .detail-item {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .detail-label {
+            font-size: 0.85em;
+            color: #777;
+            margin-bottom: 3px;
+        }
+        
+        .detail-value {
+            font-size: 1em;
+            color: #333;
+            font-weight: 600;
+        }
+        
+        /* 사진 섹션 스타일 */
+        .photos-section {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #e0e0e0;
+        }
+        
+        .photo-toggle-btn {
+            background: #f0f0f0;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 10px 15px;
+            cursor: pointer;
+            font-size: 0.9em;
+            color: #333;
+            width: 100%;
+            text-align: left;
+            transition: all 0.3s;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .photo-toggle-btn:hover {
+            background: #e0e0e0;
+        }
+        
+        .photo-toggle-btn.active {
+            background: #2a5298;
+            color: white;
+            border-color: #2a5298;
+        }
+        
+        .photo-toggle-icon {
+            transition: transform 0.3s;
+        }
+        
+        .photo-toggle-btn.active .photo-toggle-icon {
+            transform: rotate(180deg);
+        }
+        
+        .violation-images {
+            display: none;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+            animation: slideDown 0.3s ease;
+        }
+        
+        .violation-images.show {
+            display: grid;
+        }
+        
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .image-item {
+            text-align: center;
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 10px;
+            border: 1px solid #dee2e6;
+        }
+        
+        .image-item img {
+            width: 100%;
+            height: 120px;
+            object-fit: cover;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: transform 0.3s;
+            border: 1px solid #ddd;
+        }
+        
+        .image-item img:hover {
+            transform: scale(1.05);
+        }
+        
+        .image-label {
+            font-size: 0.85em;
+            font-weight: bold;
+            color: #495057;
+            margin-top: 8px;
+        }
+        
+        .image-time {
+            font-size: 0.75em;
+            color: #6c757d;
+            margin-top: 3px;
+        }
+        
+        /* 일반차량 전체 사진 스타일 */
+        .full-image-container {
+            margin-top: 15px;
+            text-align: center;
+            display: none;
+        }
+        
+        .full-image-container.show {
+            display: block;
+        }
+        
+        .full-image-container img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            cursor: pointer;
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #e0e0e0;
+        }
+        
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 5px;
+            font-size: 0.9em;
+            cursor: pointer;
+            transition: all 0.3s;
+            flex: 1;
+            text-align: center;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+        
+        .btn-resolve {
+            background: #4caf50;
+            color: white;
+        }
+        
+        .btn-export {
+            background: #2196f3;
+            color: white;
+        }
+        
+        .btn-delete {
+            background: #f44336;
+            color: white;
+        }
+        
+        .empty-state {
+            background: white;
+            border-radius: 8px;
+            padding: 60px;
+            text-align: center;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        
+        .empty-state-icon {
+            font-size: 3em;
+            color: #4caf50;
+            margin-bottom: 20px;
+        }
+        
+        .empty-state-title {
+            font-size: 1.3em;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        
+        .empty-state-text {
+            color: #666;
+            font-size: 0.95em;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.9);
+        }
+        
+        .modal-content {
+            margin: 50px auto;
+            display: block;
+            max-width: 90%;
+            max-height: 90%;
+            border-radius: 5px;
+        }
+        
+        .modal-caption {
+            margin: auto;
+            display: block;
+            width: 80%;
+            max-width: 700px;
+            text-align: center;
+            color: #ccc;
+            padding: 10px 0;
+        }
+        
+        .close {
+            position: absolute;
+            top: 15px;
+            right: 35px;
+            color: #f1f1f1;
+            font-size: 40px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: color 0.3s;
+        }
+        
+        .close:hover {
+            color: #bbb;
+        }
+        
+        .notification {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            background: white;
+            border-radius: 8px;
+            padding: 15px 20px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            animation: slideIn 0.5s;
+            z-index: 999;
+            min-width: 300px;
+            border-left: 4px solid #2a5298;
+        }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        .notification.critical {
+            border-left-color: #f44336;
+        }
+        
+        .notification.warning {
+            border-left-color: #ff9800;
+        }
+        
+        .notification-title {
+            font-weight: bold;
+            margin-bottom: 5px;
+            color: #333;
+        }
+        
+        .notification-body {
+            color: #666;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🚨 주차 위반 관리 대시보드</h1>
+        <p class="subtitle">전기차 충전구역 주차 위반 실시간 모니터링</p>
+        <div class="nav-links">
+            <a href="/">대시보드</a>
+            <a href="/events">이벤트 기록</a>
+            <a href="/violations" class="active">위반 관리</a>
+            <a href="/fire_events">화재 기록</a>
+        </div>
+    </div>
+    
+    <div class="container">
+        <div class="stats-container">
+            <div class="stat-card critical">
+                <h3>🚨 14시간 초과 (전기차)</h3>
+                <div class="stat-value" id="critical-count">0</div>
+            </div>
+            <div class="stat-card warning">
+                <h3>⚠️ 7시간 경고 (전기차)</h3>
+                <div class="stat-value" id="warning-count">0</div>
+            </div>
+            <div class="stat-card warning">
+                <h3>🚗 일반차량 위반</h3>
+                <div class="stat-value" id="general-count">0</div>
+            </div>
+            <div class="stat-card">
+                <h3>✅ 해결된 위반</h3>
+                <div class="stat-value" id="resolved-count">0</div>
+            </div>
+        </div>
+        
+        <div class="filters">
+            <h3 style="margin: 0 0 15px 0; color: #495057; font-size: 1em;">🔍 필터링</h3>
+            <div class="filter-controls">
+                <select id="filter-type">
+                    <option value="all">모든 위반</option>
+                    <option value="active">활성 위반</option>
+                    <option value="resolved">해결된 위반</option>
+                </select>
+                <select id="filter-severity">
+                    <option value="all">모든 심각도</option>
+                    <option value="critical">14시간 초과</option>
+                    <option value="warning">7시간 경고</option>
+                    <option value="general">일반차량</option>
+                </select>
+                <input type="date" id="filter-date" placeholder="날짜 선택">
+                <button onclick="applyFilters()">필터 적용</button>
+                <button onclick="resetFilters()">초기화</button>
+                <button onclick="exportViolations()">CSV 내보내기</button>
+            </div>
+        </div>
+        
+        <div class="violations-grid" id="violations-container">
+            <!-- 위반 카드들이 여기에 동적으로 추가됩니다 -->
+        </div>
+        
+        <div class="empty-state" id="empty-state" style="display: none;">
+            <div class="empty-state-icon">✅</div>
+            <div class="empty-state-title">위반 차량이 없습니다</div>
+            <div class="empty-state-text">모든 차량이 규정을 준수하고 있습니다.</div>
+        </div>
+    </div>
+    
+    <!-- 이미지 모달 -->
+    <div id="imageModal" class="modal">
+        <span class="close">&times;</span>
+        <img class="modal-content" id="modalImg">
+        <div class="modal-caption" id="caption"></div>
+    </div>
+    
+    <script>
+        let socket = null;
+        let violations = [];
+        let filters = {
+            type: 'all',
+            severity: 'all',
+            date: null
+        };
+        
+        // 페이지 로드 시 초기화
+        document.addEventListener('DOMContentLoaded', function() {
+            // Socket.IO 연결
+            socket = io();
+            setupSocketListeners();
+            
+            // 초기 데이터 로드
+            loadViolations();
+            
+            // 30초마다 자동 새로고침
+            setInterval(loadViolations, 30000);
+            
+            // 모달 이벤트 설정
+            setupModal();
+        });
+        
+        // 소켓 이벤트 리스너
+        function setupSocketListeners() {
+            socket.on('connect', () => {
+                console.log('Connected to server');
+            });
+            
+            socket.on('violation_alert', (data) => {
+                console.log('Violation alert received:', data);
+                showNotification(data);
+                loadViolations(); // 위반 목록 새로고침
+            });
+        }
+        
+        // 위반 데이터 로드
+        async function loadViolations() {
+            try {
+                const response = await fetch('/api/violations');
+                violations = await response.json();
+                updateStats();
+                renderViolations();
+            } catch (error) {
+                console.error('Error loading violations:', error);
+            }
+        }
+        
+        // 통계 업데이트
+        function updateStats() {
+            let criticalCount = 0;
+            let warningCount = 0;
+            let generalCount = 0;
+            let resolvedCount = 0;
+            
+            violations.forEach(v => {
+                if (v.status === 'resolved') {
+                    resolvedCount++;
+                } else {
+                    if (v.violation_14h_time) criticalCount++;
+                    else if (v.warning_7h_time) warningCount++;
+                    else if (v.general_10m_time) generalCount++;
+                }
+            });
+            
+            document.getElementById('critical-count').textContent = criticalCount;
+            document.getElementById('warning-count').textContent = warningCount;
+            document.getElementById('general-count').textContent = generalCount;
+            document.getElementById('resolved-count').textContent = resolvedCount;
+        }
+        
+        // 위반 카드 렌더링
+        function renderViolations() {
+            const container = document.getElementById('violations-container');
+            const emptyState = document.getElementById('empty-state');
+            
+            // 필터 적용
+            let filtered = filterViolations();
+            
+            if (filtered.length === 0) {
+                container.innerHTML = '';
+                emptyState.style.display = 'block';
+                return;
+            }
+            
+            emptyState.style.display = 'none';
+            container.innerHTML = filtered.map(v => createViolationCard(v)).join('');
+        }
+        
+        // 위반 카드 생성
+        function createViolationCard(violation) {
+            let severity = 'normal';
+            let badgeText = '주차 위반';
+            let badgeClass = '';
+            
+            // 위반 유형 판단
+            const isGeneralVehicle = violation.general_10m_time ? true : false;
+            const isEV14Hour = violation.violation_14h_time ? true : false;
+            const isEV7Hour = violation.warning_7h_time ? true : false;
+            
+            if (isEV14Hour) {
+                severity = 'critical';
+                badgeText = '14시간 초과';
+                badgeClass = 'critical';
+            } else if (isEV7Hour) {
+                severity = 'warning';
+                badgeText = '7시간 경고';
+                badgeClass = 'warning';
+            } else if (isGeneralVehicle) {
+                severity = 'general';
+                badgeText = '일반차량';
+                badgeClass = 'general';
+            }
+            
+            if (violation.status === 'resolved') {
+                severity = 'resolved';
+                badgeText = '해결됨';
+                badgeClass = 'resolved';
+            }
+            
+            // 주차 시간 계산
+            const entryTime = new Date(violation.entry_time);
+            const now = violation.status === 'resolved' && violation.resolved_at ? 
+                      new Date(violation.resolved_at) : new Date();
+            const duration = Math.floor((now - entryTime) / 60000); // 분 단위
+            const hours = Math.floor(duration / 60);
+            const minutes = duration % 60;
+            
+            // 고유 ID 생성
+            const cardId = `violation-${violation.id}`;
+            
+            return `
+                <div class="violation-card" id="${cardId}">
+                    <div class="violation-header ${severity}">
+                        <div class="violation-badge ${badgeClass}">${badgeText}</div>
+                        <div class="violation-title">주차면 ${violation.parking_spot} - ${violation.license_plate}</div>
+                        <div class="violation-subtitle">${violation.client_id}</div>
+                    </div>
+                    <div class="violation-body">
+                        <div class="violation-details">
+                            <div class="detail-item">
+                                <span class="detail-label">입차 시간</span>
+                                <span class="detail-value">${formatDateTime(violation.entry_time)}</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">주차 시간</span>
+                                <span class="detail-value">${hours}시간 ${minutes}분</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">위반 유형</span>
+                                <span class="detail-value">${getViolationType(violation)}</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">상태</span>
+                                <span class="detail-value">${violation.status === 'active' ? '진행중' : '해결됨'}</span>
+                            </div>
+                        </div>
+                        
+                        <div class="photos-section">
+                            <button class="photo-toggle-btn" onclick="togglePhotos('${cardId}')">
+                                <span>📷 ${isGeneralVehicle ? '위반 사진 보기' : '입차 정보'}</span>
+                                <span class="photo-toggle-icon">▼</span>
+                            </button>
+                            
+                            ${isGeneralVehicle ? 
+                                // 일반차량: 전체 사진 하나만 표시
+                                `<div class="full-image-container" id="${cardId}-photos">
+                                    ${violation.general_10m_image ? `
+                                        <img src="/violations/${violation.general_10m_image}" 
+                                             onclick="showImage('/violations/${violation.general_10m_image}', '일반차량 위반')"
+                                             alt="일반차량 위반">
+                                        <div style="margin-top: 10px; color: #666; font-size: 0.9em;">
+                                            위반 시각: ${formatTime(violation.general_10m_time)}
+                                        </div>
+                                    ` : '<p style="color: #999;">이미지가 없습니다</p>'}
+                                </div>`
+                                : 
+                                // 전기차: 단계별 사진 표시
+                                `<div class="violation-images" id="${cardId}-photos">
+                                    ${violation.entry_image ? `
+                                        <div class="image-item">
+                                            <img src="/violations/${violation.entry_image}" 
+                                                 onclick="showImage('/violations/${violation.entry_image}', '입차 시점')"
+                                                 alt="입차 이미지">
+                                            <div class="image-label">입차 시점</div>
+                                            <div class="image-time">${formatTime(violation.entry_time)}</div>
+                                        </div>
+                                    ` : ''}
+                                    
+                                    ${violation.warning_7h_image ? `
+                                        <div class="image-item">
+                                            <img src="/violations/${violation.warning_7h_image}" 
+                                                 onclick="showImage('/violations/${violation.warning_7h_image}', '7시간 경고')"
+                                                 alt="7시간 경고">
+                                            <div class="image-label">7시간 후</div>
+                                            <div class="image-time">${formatTime(violation.warning_7h_time)}</div>
+                                        </div>
+                                    ` : ''}
+                                    
+                                    ${violation.violation_14h_image ? `
+                                        <div class="image-item">
+                                            <img src="/violations/${violation.violation_14h_image}" 
+                                                 onclick="showImage('/violations/${violation.violation_14h_image}', '14시간 위반')"
+                                                 alt="14시간 위반">
+                                            <div class="image-label">14시간 후</div>
+                                            <div class="image-time">${formatTime(violation.violation_14h_time)}</div>
+                                        </div>
+                                    ` : ''}
+                                </div>`
+                            }
+                        </div>
+                        
+                        <div class="action-buttons">
+                            ${violation.status === 'active' ? `
+                                <button class="btn btn-resolve" onclick="resolveViolation(${violation.id})">
+                                    ✅ 해결 처리
+                                </button>
+                            ` : ''}
+                            <button class="btn btn-export" onclick="exportViolation(${violation.id})">
+                                📄 상세 보고서
+                            </button>
+                            <button class="btn btn-delete" onclick="deleteViolation(${violation.id})">
+                                🗑️ 삭제
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // 사진 토글 함수
+        function togglePhotos(cardId) {
+            const photosContainer = document.getElementById(`${cardId}-photos`);
+            const toggleBtn = document.querySelector(`#${cardId} .photo-toggle-btn`);
+            
+            if (photosContainer.classList.contains('show')) {
+                photosContainer.classList.remove('show');
+                toggleBtn.classList.remove('active');
+            } else {
+                photosContainer.classList.add('show');
+                toggleBtn.classList.add('active');
+            }
+        }
+        
+        // 위반 유형 텍스트
+        function getViolationType(violation) {
+            if (violation.violation_14h_time) return '전기차 14시간 초과';
+            if (violation.warning_7h_time) return '전기차 7시간 경고';
+            if (violation.general_10m_time) return '일반차량 전용구역 주차';
+            return '주차 위반';
+        }
+        
+        // 날짜/시간 포맷
+        function formatDateTime(dateStr) {
+            if (!dateStr) return '-';
+            const date = new Date(dateStr);
+            return date.toLocaleString('ko-KR');
+        }
+        
+        // 시간만 포맷
+        function formatTime(dateStr) {
+            if (!dateStr) return '';
+            const date = new Date(dateStr);
+            return date.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+        }
+        
+        // 필터 적용
+        function filterViolations() {
+            return violations.filter(v => {
+                // 상태 필터
+                if (filters.type !== 'all') {
+                    if (filters.type === 'active' && v.status !== 'active') return false;
+                    if (filters.type === 'resolved' && v.status !== 'resolved') return false;
+                }
+                
+                // 심각도 필터
+                if (filters.severity !== 'all') {
+                    if (filters.severity === 'critical' && !v.violation_14h_time) return false;
+                    if (filters.severity === 'warning' && !v.warning_7h_time) return false;
+                    if (filters.severity === 'general' && !v.general_10m_time) return false;
+                }
+                
+                // 날짜 필터
+                if (filters.date) {
+                    const vDate = new Date(v.created_at).toDateString();
+                    const fDate = new Date(filters.date).toDateString();
+                    if (vDate !== fDate) return false;
+                }
+                
+                return true;
+            });
+        }
+        
+        // 필터 적용 함수
+        function applyFilters() {
+            filters.type = document.getElementById('filter-type').value;
+            filters.severity = document.getElementById('filter-severity').value;
+            filters.date = document.getElementById('filter-date').value || null;
+            renderViolations();
+        }
+        
+        // 필터 초기화
+        function resetFilters() {
+            filters = { type: 'all', severity: 'all', date: null };
+            document.getElementById('filter-type').value = 'all';
+            document.getElementById('filter-severity').value = 'all';
+            document.getElementById('filter-date').value = '';
+            renderViolations();
+        }
+        
+        // 위반 해결 처리
+        async function resolveViolation(id) {
+            if (!confirm('이 위반을 해결 처리하시겠습니까?')) return;
+            
+            try {
+                const response = await fetch(`/api/violations/${id}/resolve`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        resolved_by: 'operator',
+                        notes: '대시보드에서 해결 처리'
+                    })
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    
+                    showNotification({
+                        type: 'success',
+                        message: '위반이 해결 처리되었습니다.'
+                    });
+                    
+                    // 페이지 새로고침
+                    setTimeout(() => {
+                        loadViolations();  // 또는 location.reload();
+                    }, 1000);
+                } else {
+                    console.error('Failed to resolve violation');
+                    alert('처리 중 오류가 발생했습니다.');
+                }
+            } catch (error) {
+                console.error('Error resolving violation:', error);
+                alert('처리 중 오류가 발생했습니다.');
+            }
+        }
+        
+        // 위반 삭제
+        async function deleteViolation(id) {
+            if (!confirm('이 위반 기록을 삭제하시겠습니까?')) return;
+            
+            try {
+                const response = await fetch(`/api/violations/${id}`, {
+                    method: 'DELETE'
+                });
+                if (response.ok) {
+                    showNotification({
+                        type: 'success',
+                        message: '위반 기록이 삭제되었습니다.'
+                    });
+                    loadViolations();
+                }
+            } catch (error) {
+                console.error('Error deleting violation:', error);
+            }
+        }
+        
+        // 위반 상세 보고서
+        function exportViolation(id) {
+            const violation = violations.find(v => v.id === id);
+            if (!violation) return;
+            
+            // CSV 형식으로 다운로드
+            const csv = generateViolationCSV(violation);
+            downloadCSV(csv, `violation_${violation.license_plate}_${violation.id}.csv`);
+        }
+        
+        // 전체 위반 보고서
+        function exportViolations() {
+            const filtered = filterViolations();
+            if (filtered.length === 0) {
+                alert('출력할 위반 기록이 없습니다.');
+                return;
+            }
+            
+            const csv = generateViolationsCSV(filtered);
+            const date = new Date().toISOString().split('T')[0];
+            downloadCSV(csv, `violations_report_${date}.csv`);
+        }
+        
+        // CSV 생성
+        function generateViolationCSV(violation) {
+            const headers = ['항목', '내용'];
+            const rows = [
+                ['위반 ID', violation.id],
+                ['차량 번호', violation.license_plate],
+                ['주차면', violation.parking_spot],
+                ['클라이언트', violation.client_id],
+                ['입차 시간', violation.entry_time],
+                ['위반 유형', getViolationType(violation)],
+                ['상태', violation.status],
+                ['생성 시간', violation.created_at],
+                ['해결 시간', violation.resolved_at || '-']
+            ];
+            
+            return [headers, ...rows].map(row => row.join(',')).join('\n');
+        }
+        
+        function generateViolationsCSV(violations) {
+            const headers = ['ID', '차량번호', '주차면', '위반유형', '입차시간', '상태'];
+            const rows = violations.map(v => [
+                v.id,
+                v.license_plate,
+                v.parking_spot,
+                getViolationType(v),
+                v.entry_time,
+                v.status
+            ]);
+            
+            return [headers, ...rows].map(row => row.join(',')).join('\n');
+        }
+        
+        // CSV 다운로드
+        function downloadCSV(csv, filename) {
+            const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = filename;
+            link.click();
+        }
+        
+        // 알림 표시
+        function showNotification(data) {
+            const notification = document.createElement('div');
+            notification.className = `notification ${data.severity || ''}`;
+            
+            let title = '알림';
+            if (data.type === 'ev_overtime_14h') title = '🚨 14시간 초과 위반';
+            else if (data.type === 'ev_warning_7h') title = '⚠️ 7시간 경고';
+            else if (data.type === 'general_overtime') title = '🚗 일반차량 위반';
+            else if (data.type === 'success') title = '✅ 성공';
+            
+            notification.innerHTML = `
+                <div class="notification-title">${title}</div>
+                <div class="notification-body">${data.message}</div>
+            `;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.remove();
+            }, 5000);
+        }
+        
+        // 모달 설정
+        function setupModal() {
+            const modal = document.getElementById('imageModal');
+            const span = document.getElementsByClassName('close')[0];
+            
+            span.onclick = function() {
+                modal.style.display = 'none';
+            }
+            
+            modal.onclick = function(event) {
+                if (event.target == modal) {
+                    modal.style.display = 'none';
+                }
+            }
+        }
+        
+        // 이미지 모달 표시
+        function showImage(src, caption) {
+            const modal = document.getElementById('imageModal');
+            const modalImg = document.getElementById('modalImg');
+            const captionText = document.getElementById('caption');
+            
+            modal.style.display = 'block';
+            modalImg.src = src;
+            captionText.textContent = caption;
+        }
+    </script>
+</body>
+</html>

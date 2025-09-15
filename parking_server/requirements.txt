@@ -1,0 +1,15 @@
+Flask
+Flask-SocketIO
+opencv-python
+numpy
+python-socketio
+eventlet
+requests
+Werkzeug
+Jinja2
+itsdangerous
+python-engineio
+bidict
+dnspython
+greenlet
+six
